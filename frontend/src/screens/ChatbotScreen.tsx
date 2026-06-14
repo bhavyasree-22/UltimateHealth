@@ -54,6 +54,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
 
   const [messages, setMessages] = useState<IMessage[]>([]);
   const [isTyping, setIsTyping] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const isMountedRef = useRef(true);
   const dispatch = useDispatch();
   const {data: user} = useGetProfile();
@@ -63,6 +64,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
 
   const {mutate: sendMessageToAI, isPending: messageProcessPending} =
     useSendMessageToGemini();
+  const isPending = messageProcessPending || isLoading;
   const {data: conversations, isLoading: conversationLoading} =
     useLoadAIConversations(isConnected);
 
@@ -151,8 +153,11 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
       return;
     }
 
+    setIsLoading(true);
+
     sendMessageToAI(prompt, {
       onSuccess: (responseData: Message) => {
+        setIsLoading(false);
         safeSetMessages(previousMessages =>
           GiftedChat.append(previousMessages, [
             {
@@ -169,6 +174,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
         );
       },
       onError: (error: AxiosError) => {
+        setIsLoading(false);
         if (!isMountedRef.current) {
           return;
         }
@@ -216,10 +222,10 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
         );
       },
     });
-  }, [isConnected, safeSetMessages, sendMessageToAI]);
+  }, [isConnected, safeSetMessages, sendMessageToAI, setIsLoading]);
 
   const onSend = useCallback((newMessages: IMessage[] = []) => {
-    if (messageProcessPending) {
+    if (isPending) {
       return;
     }
     const prompt = newMessages[0]?.text ?? 'AI in health within 100 words';
@@ -229,15 +235,18 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
     );
 
     performSendMessage(prompt);
-  }, [messageProcessPending, safeSetMessages, performSendMessage]);
+  }, [isPending, safeSetMessages, performSendMessage]);
 
   const handleRetry = useCallback((failedMessage: any) => {
+    if (isPending) {
+      return;
+    }
     safeSetMessages(previousMessages =>
       previousMessages.filter(m => m._id !== failedMessage._id)
     );
 
     performSendMessage(failedMessage.originalPrompt);
-  }, [safeSetMessages, performSendMessage]);
+  }, [isPending, safeSetMessages, performSendMessage]);
 
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: 'white'}} edges={['top']}>
@@ -280,9 +289,9 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
             Care Companion AI
           </Text>
 
-          {(isTyping || messageProcessPending) && (
+          {(isTyping || isPending) && (
             <Text style={{fontSize: 13, color: '#3b82f6'}}>
-              {messageProcessPending ? 'Generating response...' : 'typing...'}
+              {isPending ? 'Generating response...' : 'typing...'}
             </Text>
           )}
         </View>
@@ -303,7 +312,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
                   ? `${GET_STORAGE_DATA}/${user?.Profile_image}`
                   : 'https://png.pngtree.com/png-clipart/20231019/original/pngtree-user-profile-avatar-png-image_13369988.png',
             }}
-            isTyping={isTyping || messageProcessPending}
+            isTyping={isTyping || isPending}
             //alwaysShowSend={true}
             //keyboardShouldPersistTaps="handled"
             minInputToolbarHeight={52}
@@ -315,7 +324,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
               paddingBottom: 20,
             }}
             textInputProps={{
-              editable: !messageProcessPending,
+              editable: !isPending,
             }}
             renderBubble={props => {
               const currentMessage = props.currentMessage as any;
@@ -402,7 +411,7 @@ const ChatbotScreen = ({navigation}: ChatBotScreenProps) => {
                     name="send"
                     size={26}
                     color={
-                      props.text?.trim().length && !messageProcessPending
+                      props.text?.trim().length && !isPending
                         ? PRIMARY_COLOR
                         : '#9ca3af'
                     }

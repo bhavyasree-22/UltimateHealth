@@ -29,7 +29,7 @@ jest.mock('react-native-gifted-chat', () => {
         </View>
         <TextInput
           testID="chat-input"
-          onSubmitEditing={(e) => onSend([{text: e.nativeEvent.text, _id: Date.now(), createdAt: new Date(), user: {_id: 1}}])}
+          onSubmitEditing={(e: any) => onSend([{text: e.nativeEvent.text, _id: Date.now(), createdAt: new Date(), user: {_id: 1}}])}
         />
       </View>
     );
